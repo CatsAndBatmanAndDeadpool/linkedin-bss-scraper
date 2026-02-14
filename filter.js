@@ -8,7 +8,7 @@ class JobIntelligence {
 
         if (process.env.GEMINI_API_KEY) {
             this.genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-            this.model = this.genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+            this.model = this.genAI.getGenerativeModel({ model: "gemini-pro" });
         }
     }
 
@@ -31,23 +31,24 @@ class JobIntelligence {
         if (this.model) {
             try {
                 const prompt = `
-                Job Title: ${title}
-                Job Description Snippet: ${description.substring(0, 3000)}
+                Source Title/Author: ${title}
+                Content Snippet: ${description.substring(0, 3000)}
                 
-                Task: Analyze if this job is strictly related to Telecommunications BSS (Business Support Systems) such as Charging, Billing, CRM, Order Management, etc.
+                Task: Analyze if this LinkedIn post is related to hiring or job opportunities in the Telecommunications BSS (Business Support Systems) domain.
                 
                 Criteria:
-                1. Is it in the Telecommunications domain?
-                2. Does it involve BSS systems (e.g., Ericsson, Amdocs, Nokia, Netcracker)?
-                3. Is it a technical/architectural/engineering role (vs. just sales)?
+                1. Is it a post about a job opening, hiring, or recruitment?
+                2. Does it involve BSS systems (e.g., Charging, Billing, CRM, Order Management)?
+                3. Mentioned technologies: Ericsson, Amdocs, Nokia, Netcracker, etc.
                 
                 Return a JSON object:
                 {
-                    "bssRelevanceScore": (0-60 based on BSS technical depth),
-                    "isRemote": (boolean),
-                    "summary": (brief 1 sentence summary of why it matches or doesn't)
+                    "bssRelevanceScore": (0-60 based on BSS technical depth and hiring intent),
+                    "isRemote": (boolean, if detectable),
+                    "summary": (brief 1 sentence summary of why this post is a good lead or not)
                 }
                 `;
+
 
                 const result = await this.model.generateContent(prompt);
                 const response = result.response;

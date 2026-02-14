@@ -1,77 +1,39 @@
-const { Client, LocalAuth } = require('whatsapp-web.js');
-const qrcode = require('qrcode-terminal');
-require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
 
-class WhatsAppNotifier {
+class LeadNotifier {
     constructor() {
-        this.client = new Client({
-            authStrategy: new LocalAuth({
-                clientId: process.env.WHATSAPP_SESSION_NAME || 'scraper-session'
-            }),
-            puppeteer: {
-                args: ['--no-sandbox']
-            }
-        });
+        this.leadsPath = path.join(__dirname, 'LEADS.md');
+        this.initLeadsFile();
+    }
 
-        this.ready = false;
-
-        this.client.on('qr', (qr) => {
-            console.log('WhatsApp QR Code received. Please scan with your phone:');
-            qrcode.generate(qr, { small: true });
-        });
-
-        this.client.on('ready', () => {
-            console.log('WhatsApp client is ready!');
-            this.ready = true;
-        });
-
-        this.client.on('authenticated', () => {
-            console.log('WhatsApp authenticated.');
-        });
+    initLeadsFile() {
+        if (!fs.existsSync(this.leadsPath)) {
+            const header = `# LinkedIn BSS Recruitment Leads\n\n*Generated automatically by BSS Scraper*\n\n| Date | Author/Company | Title | Relevance | Link |\n|------|----------------|-------|-----------|------|\n`;
+            fs.writeFileSync(this.leadsPath, header);
+        }
     }
 
     async init() {
-        await this.client.initialize();
+        console.log('Notification system (Markdown/Console) initialized.');
+        return true;
     }
 
-    async sendJobAlert(job, analysis) {
-        if (!this.ready) {
-            console.warn('WhatsApp not ready. Cannot send alert.');
-            return;
-        }
+    async sendAlert(lead, analysis) {
+        console.log('\n--- NEW LEAD FOUND ---');
+        console.log(`Author: ${lead.company}`);
+        console.log(`Content: ${lead.content.substring(0, 150)}...`);
+        console.log(`Score: ${analysis.score}/100`);
+        console.log(`Reason: ${analysis.reason}`);
+        console.log(`Link: ${lead.link}`);
+        console.log('----------------------\n');
 
-        const message = `
-🚀 *New BSS Job Found!*
-       
-*Title:* ${job.title}
-*Company:* ${job.company}
-*BSS Match Score:* ${analysis.score}/100
-*Match Reason:* ${analysis.reason}
+        // Append to LEADS.md
+        const date = new Date().toISOString().split('T')[0];
+        const row = `| ${date} | ${lead.company.replace(/\|/g, '-')} | ${lead.title.replace(/\|/g, '-')} | ${analysis.score} - ${analysis.reason.replace(/\|/g, '-')} | [View Post](${lead.link}) |\n`;
 
-*Link:* ${job.link}
-        `.trim();
-
-        try {
-            // Ideally sender should be configured in .env
-            // For now, we'll try to find the user's own number or a target number
-            // If process.env.WHATSAPP_TARGET_NUMBER is set, use that.
-            const target = process.env.WHATSAPP_TARGET_NUMBER;
-            if (target) {
-                const chatId = target.includes('@c.us') ? target : `${target}@c.us`;
-                await this.client.sendMessage(chatId, message);
-                console.log(`Alert sent to ${target}`);
-            } else {
-                console.log('No WHATSAPP_TARGET_NUMBER found in .env. Logging message to console:');
-                console.log(message);
-            }
-        } catch (e) {
-            console.error('Failed to send WhatsApp message:', e.message);
-        }
-    }
-
-    async close() {
-        await this.client.destroy();
+        fs.appendFileSync(this.leadsPath, row);
     }
 }
 
-module.exports = WhatsAppNotifier;
+module.exports = { WhatsAppNotifier: LeadNotifier }; // Keeping export name for compatibility with index.js for now

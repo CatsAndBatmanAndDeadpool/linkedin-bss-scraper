@@ -3,3 +3,4 @@ node_modules
 jobs_db.json
 .DS_Store
 auth_info
+cookies.json
